@@ -1491,11 +1491,11 @@
             const PROFILES = {
                 arabesqueTop: { notes: hz(523.25, PENTA),     n: 6, B: 0.0004, roll: 1.3, decay: 2.6, bright: 9, hammer: .10, chorus: 3,  gain: .20, attack: .004 },  /* piano de cauda, agudo e brilhante */
                 arabesqueLow: { notes: hz(130.81, MINOR),     n: 6, B: 0.0008, roll: 1.1, decay: 3.4, bright: 5, hammer: .08, chorus: 4,  gain: .26, attack: .005 },  /* piano de cauda, grave e profundo */
-                website:      { notes: hz(293.66, LYDIAN),    n: 5, B: 0.0020, roll: 0.7, decay: 1.1, bright: 12, hammer: .22, chorus: 14, gain: .17, attack: .003 }, /* piano de bar, desafinado e metálico */
-                designer:     { notes: hz(1046.5, WHOLE),     n: 4, B: 0.0100, roll: 1.0, decay: 1.4, bright: 14, hammer: .04, chorus: 0,  gain: .12, attack: .002 }, /* celesta / piano de vidro */
-                foto:         { notes: hz(246.94, PENTA),     n: 4, B: 0.0003, roll: 2.2, decay: 2.2, bright: 2.5, hammer: .03, chorus: 2, gain: .24, attack: .018 },/* piano com feltro, macio e abafado */
-                video:        { notes: hz(98, MINOR),         n: 6, B: 0.0010, roll: 1.0, decay: 4.2, bright: 4, hammer: .06, chorus: 5,  gain: .28, attack: .006 },  /* piano cinematográfico, muito grave */
-                audio:        { notes: hz(392, HIRAJOSHI),    n: 3, B: 0.0000, roll: 1.6, decay: 1.6, bright: 8, hammer: .02, chorus: 6,  gain: .18, attack: .003, tine: 7 } /* piano elétrico estilo Rhodes */
+                website:      { notes: hz(293.66, LYDIAN),    n: 4, B: 0.0005, roll: 1.4, decay: 1.7, bright: 5, hammer: .012, chorus: 3, gain: .095, attack: .022 }, /* piano suave, quente e aveludado */
+                designer:     { notes: hz(1046.5, WHOLE),     n: 3, B: 0.0010, roll: 1.5, decay: 1.8, bright: 4, hammer: .006, chorus: 0, gain: .070, attack: .026 }, /* notas delicadas e menos cristalinas */
+                foto:         { notes: hz(246.94, PENTA),     n: 4, B: 0.0003, roll: 2.2, decay: 2.0, bright: 2.2, hammer: .010, chorus: 2, gain: .135, attack: .028 }, /* piano com feltro, macio e abafado */
+                video:        { notes: hz(98, MINOR),         n: 5, B: 0.0005, roll: 1.5, decay: 2.8, bright: 2.8, hammer: .018, chorus: 3, gain: .155, attack: .024 }, /* piano grave, suave e acolhedor */
+                audio:        { notes: hz(392, HIRAJOSHI),    n: 3, B: 0.0000, roll: 1.8, decay: 1.8, bright: 4, hammer: .008, chorus: 3, gain: .095, attack: .025 } /* piano elétrico suave */
             };
 
             const targets = [];
@@ -1689,7 +1689,7 @@
                ========================================================== */
             const SOUND_CONFIG = {
                 // Volume geral (0 a 1)
-                volume: 0.28,
+                volume: 0.9,
 
                 // Timbre: cada item é uma "camada" da nota.
                 //  ratio    = múltiplo da frequência da nota (1 = nota, 2 = uma oitava acima)
@@ -1698,8 +1698,8 @@
                 //  decay    = duração total até sumir (segundos)
                 //  type     = "sine" | "triangle" | "square" | "sawtooth"
                 partials: [
-                    { ratio: 1, gainPeak: 0.05,  attack: 0.008, decay: 0.85, type: "sine" },
-                    { ratio: 2, gainPeak: 0.015, attack: 0.012, decay: 0.5,  type: "sine" }
+                    { ratio: 1, gainPeak: 0.16, attack: 0.008, decay: 0.85, type: "sine" },
+                    { ratio: 2, gainPeak: 0.045, attack: 0.012, decay: 0.5,  type: "sine" }
                 ],
 
                 // Ritmo: intervalo (ms) entre uma troca de cor amarela e a próxima
