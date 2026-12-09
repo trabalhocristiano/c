@@ -1134,7 +1134,8 @@
             padding: 2vh 2vw;
             background: rgba(0, 0, 0, 0.94);
             cursor: zoom-out;
-            touch-action: auto;
+            touch-action: none;
+            overflow: hidden;
         }
 
         .designer-image-viewer.is-open {
@@ -1150,6 +1151,11 @@
             object-fit: contain;
             object-position: center;
             cursor: default;
+            transform: scale(1);
+            transform-origin: center center;
+            will-change: transform;
+            max-width: 96vw;
+            max-height: 96vh;
         }
 
         .designer-image-viewer-close {
@@ -1991,9 +1997,80 @@
                 designerViewerImage = designerViewer.querySelector("img");
                 document.body.appendChild(designerViewer);
 
+                let pinchStartDistance = 0;
+                let pinchStartScale = 1;
+                let imageScale = 1;
+                let panX = 0;
+                let panY = 0;
+                let dragStartX = 0;
+                let dragStartY = 0;
+                let dragStartPanX = 0;
+                let dragStartPanY = 0;
+
+                function limitPan() {
+                    const maxX = designerViewerImage.clientWidth * (imageScale - 1) / 2;
+                    const maxY = designerViewerImage.clientHeight * (imageScale - 1) / 2;
+                    panX = Math.max(-maxX, Math.min(maxX, panX));
+                    panY = Math.max(-maxY, Math.min(maxY, panY));
+                }
+
+                function applyImageTransform() {
+                    limitPan();
+                    designerViewerImage.style.transform = "translate3d(" + panX + "px, " + panY + "px, 0) scale(" + imageScale + ")";
+                }
+
+                function applyImageScale(scale) {
+                    imageScale = Math.max(1, Math.min(4, scale));
+                    if (imageScale === 1) { panX = 0; panY = 0; }
+                    applyImageTransform();
+                }
+
+                function resetViewerTransform() {
+                    imageScale = 1; panX = 0; panY = 0;
+                    applyImageTransform();
+                }
+                designerViewer.addEventListener("reset-image-transform", resetViewerTransform);
+
+                function touchDistance(touches) {
+                    const dx = touches[0].clientX - touches[1].clientX;
+                    const dy = touches[0].clientY - touches[1].clientY;
+                    return Math.hypot(dx, dy);
+                }
+
+                designerViewer.addEventListener("touchstart", function (e) {
+                    if (e.touches.length === 2) {
+                        e.preventDefault();
+                        pinchStartDistance = touchDistance(e.touches);
+                        pinchStartScale = imageScale;
+                    } else if (e.touches.length === 1 && imageScale > 1) {
+                        e.preventDefault();
+                        dragStartX = e.touches[0].clientX;
+                        dragStartY = e.touches[0].clientY;
+                        dragStartPanX = panX;
+                        dragStartPanY = panY;
+                    }
+                }, { passive: false });
+
+                designerViewer.addEventListener("touchmove", function (e) {
+                    if (e.touches.length === 2 && pinchStartDistance > 0) {
+                        e.preventDefault();
+                        applyImageScale(pinchStartScale * touchDistance(e.touches) / pinchStartDistance);
+                    } else if (e.touches.length === 1 && imageScale > 1) {
+                        e.preventDefault();
+                        panX = dragStartPanX + e.touches[0].clientX - dragStartX;
+                        panY = dragStartPanY + e.touches[0].clientY - dragStartY;
+                        applyImageTransform();
+                    }
+                }, { passive: false });
+
+                designerViewer.addEventListener("touchend", function (e) {
+                    if (e.touches.length < 2) pinchStartDistance = 0;
+                });
+
                 function closeDesignerViewer() {
                     designerViewer.classList.remove("is-open");
                     designerViewerImage.removeAttribute("src");
+                    applyImageScale(1);
                 }
 
                 grid.addEventListener("click", function (e) {
@@ -2003,6 +2080,7 @@
                     if (!thumbnail || !thumbnail.src) return;
                     designerViewerImage.src = thumbnail.currentSrc || thumbnail.src;
                     designerViewerImage.alt = thumbnail.alt || "Imagem ampliada";
+                    applyImageScale(1);
                     designerViewer.classList.add("is-open");
                 });
 
@@ -2169,7 +2247,7 @@
             img.addEventListener('click', function () {
                 const viewer = document.querySelector('.designer-image-viewer');
                 const viewerImage = viewer && viewer.querySelector('img');
-                if (viewer && viewerImage) { viewerImage.src = img.currentSrc || img.src; viewerImage.alt = img.alt || 'Imagem ampliada'; viewer.classList.add('is-open'); }
+                if (viewer && viewerImage) { viewerImage.src = img.currentSrc || img.src; viewerImage.alt = img.alt || 'Imagem ampliada'; viewer.dispatchEvent(new Event('reset-image-transform')); viewer.classList.add('is-open'); }
             });
         });
     })();
