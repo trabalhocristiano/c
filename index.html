@@ -1551,44 +1551,44 @@
             if (buttons.length < 2) return;
 
             /* ==========================================================
-               CONFIGURAÇÃO DO SOM (edite aqui)
+               CONFIGURAÇÃO DO SOM DE TECLA DE PIANO SUAVE CRESCENTE
                ========================================================== */
             const SOUND_CONFIG = {
                 // Volume geral (0 a 1)
-                volume: 0.28,
+                volume: 0.34,
 
-                // Timbre: cada item é uma "camada" da nota.
-                //  ratio    = múltiplo da frequência da nota (1 = nota, 2 = uma oitava acima)
-                //  gainPeak = volume máximo da camada
-                //  attack   = tempo de subida (segundos)
-                //  decay    = duração total até sumir (segundos)
-                //  type     = "sine" | "triangle" | "square" | "sawtooth"
+                // Timbre acústico de tecla de piano com feltro suave:
+                // harmônicos com leve inarmonicidade, filtro passa-baixa orgânico e ruído sutil do martelo
                 partials: [
-                    { ratio: 1, gainPeak: 0.05,  attack: 0.008, decay: 0.85, type: "sine" },
-                    { ratio: 2, gainPeak: 0.015, attack: 0.012, decay: 0.5,  type: "sine" }
+                    { ratio: 1, gainPeak: 0.14,  attack: 0.014, decay: 2.1,  type: "sine", detune: -2.5 },
+                    { ratio: 1, gainPeak: 0.14,  attack: 0.014, decay: 2.1,  type: "sine", detune:  2.5 },
+                    { ratio: 2, gainPeak: 0.052, attack: 0.016, decay: 1.35, type: "sine", detune:  1.2 },
+                    { ratio: 3, gainPeak: 0.020, attack: 0.018, decay: 0.85, type: "sine", detune: -1.5 },
+                    { ratio: 4, gainPeak: 0.008, attack: 0.020, decay: 0.50, type: "sine", detune:  0.0 }
                 ],
 
-                // Ritmo: intervalo (ms) entre uma troca de cor amarela e a próxima
+                // Ritmo: intervalo (ms) entre uma troca de cor do botão e a próxima
                 blinkIntervalsMs: [420, 1280, 560, 1650, 740, 1120],
                 jitterMs: 70,        // variação aleatória (+/-)
                 minDelayMs: 240,     // intervalo mínimo permitido
 
-                // Escalas: frequências em Hz. A escala muda a cada ciclo completo de notas.
+                // Escalas em ordem estritamente crescente (tom suave subindo a cada troca)
                 scales: [
-                    { name: "Dó Maior Pentatônica",  notes: [261.63, 293.66, 329.63, 392.00, 440.00, 523.25] },
-                    { name: "Ré Menor Pentatônica",  notes: [293.66, 349.23, 392.00, 440.00, 523.25, 587.33] },
-                    { name: "Fá Maior Lírico",       notes: [349.23, 392.00, 440.00, 523.25, 587.33, 698.46] },
-                    { name: "Sol Maior",             notes: [392.00, 440.00, 493.88, 587.33, 659.25, 783.99] },
-                    { name: "Mi Menor Noturno",      notes: [329.63, 392.00, 440.00, 493.88, 587.33, 659.25] },
-                    { name: "Lá Menor Cristalino",   notes: [440.00, 523.25, 587.33, 659.25, 783.99, 880.00] }
+                    { name: "Dó Maior Pentatônica",  notes: [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25] },
+                    { name: "Ré Menor Pentatônica",  notes: [293.66, 349.23, 392.00, 440.00, 523.25, 587.33, 698.46, 783.99] },
+                    { name: "Fá Maior Lírico",       notes: [349.23, 392.00, 440.00, 523.25, 587.33, 698.46, 783.99, 880.00] },
+                    { name: "Sol Maior",             notes: [392.00, 440.00, 493.88, 587.33, 659.25, 783.99, 880.00, 987.77] },
+                    { name: "Mi Menor Noturno",      notes: [329.63, 392.00, 440.00, 493.88, 587.33, 659.25, 783.99, 880.00] },
+                    { name: "Lá Menor Cristalino",   notes: [440.00, 523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66] }
                 ]
             };
             const pianoScales = SOUND_CONFIG.scales;
-            let repeatCycleCount = 0;
+            let ascendingNoteStep = 0; // contador sempre crescente para subir o tom a cada troca de cor
             let activeScaleIndex = 0;
             let isMusicEnabled = true;
             let audioCtx = null;
             let masterGain = null;
+            let softHammerBuf = null;
             let noteQueue = [];
             let isSuspended = false; // pausa temporária (botão clicado); não mexe no botão Som da Página
             let resumePollTimer = null;
@@ -1615,13 +1615,15 @@
                 }));
             }
 
-            function advanceScaleOnRepeat() {
-                repeatCycleCount += 1;
+            function advanceAscendingStep() {
                 const notesInScale = getCurrentScaleHz().length;
-                if (repeatCycleCount % notesInScale === 0) {
+                const currentIdx = ascendingNoteStep % notesInScale;
+                ascendingNoteStep += 1;
+                if (ascendingNoteStep > 0 && ascendingNoteStep % notesInScale === 0) {
                     activeScaleIndex = (activeScaleIndex + 1) % pianoScales.length;
                 }
                 notifyMusicState();
+                return currentIdx;
             }
 
             window.portfolioMusic = {
@@ -1647,7 +1649,8 @@
                     if (masterGain && audioCtx) {
                         masterGain.gain.setValueAtTime(steadyMasterGain, audioCtx.currentTime);
                     }
-                    playPianoNote(stepIndex + activeIndex);
+                    const nextIdx = advanceAscendingStep();
+                    playPianoNote(nextIdx);
                     isMusicEnabled = prev;
                 },
                 getInfo: function () {
@@ -1669,6 +1672,18 @@
                 gain.gain.setValueAtTime(steadyMasterGain, ctx.currentTime);
                 gain.connect(ctx.destination);
                 return { ctx: ctx, gain: gain };
+            }
+
+            function getSoftHammerBuffer(ctx) {
+                if (!softHammerBuf) {
+                    const len = Math.floor(ctx.sampleRate * 0.035);
+                    softHammerBuf = ctx.createBuffer(1, len, ctx.sampleRate);
+                    const data = softHammerBuf.getChannelData(0);
+                    for (let i = 0; i < len; i++) {
+                        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.2);
+                    }
+                }
+                return softHammerBuf;
             }
 
             function attemptAutoResume() {
@@ -1699,7 +1714,7 @@
                 return audioCtx;
             }
 
-            function emitNoteNow(ctx, index) {
+            function emitNoteNow(ctx, noteIdx) {
                 if (!isMusicEnabled || isSuspended) return;
                 const now = ctx.currentTime;
                 if (masterGain) {
@@ -1707,26 +1722,58 @@
                 }
 
                 const scaleNotesHz = getCurrentScaleHz();
-                const freq = scaleNotesHz[index % scaleNotesHz.length];
+                const safeIdx = ((noteIdx % scaleNotesHz.length) + scaleNotesHz.length) % scaleNotesHz.length;
+                const freq = scaleNotesHz[safeIdx];
+                // Crescimento suave na intensidade conforme a nota sobe na escala
+                const progress = scaleNotesHz.length > 1 ? (safeIdx / (scaleNotesHz.length - 1)) : 0;
+                const swellFactor = 0.78 + progress * 0.34;
                 const partials = SOUND_CONFIG.partials;
+
+                // Filtro passa-baixa suave que acompanha o brilho crescente da tecla
+                const warmFilter = ctx.createBiquadFilter();
+                warmFilter.type = "lowpass";
+                warmFilter.frequency.setValueAtTime(Math.min(freq * (3.2 + progress * 1.4), 5200), now);
+                warmFilter.frequency.exponentialRampToValueAtTime(Math.max(freq * 1.35, 320), now + 1.9);
+                warmFilter.Q.value = 0.45;
+                warmFilter.connect(masterGain);
 
                 partials.forEach(function (part) {
                     const osc = ctx.createOscillator();
                     const noteGain = ctx.createGain();
+                    const inharmonicRatio = part.ratio * Math.sqrt(1 + 0.00035 * part.ratio * part.ratio);
+                    const peak = part.gainPeak * swellFactor;
 
                     osc.type = part.type;
-                    osc.frequency.setValueAtTime(freq * part.ratio, now);
+                    osc.frequency.setValueAtTime(freq * inharmonicRatio, now);
+                    if (part.detune) {
+                        osc.detune.setValueAtTime(part.detune, now);
+                    }
 
-                    noteGain.gain.setValueAtTime(part.gainPeak * 0.5, now);
-                    noteGain.gain.linearRampToValueAtTime(part.gainPeak, now + part.attack);
+                    noteGain.gain.setValueAtTime(0.0001, now);
+                    noteGain.gain.linearRampToValueAtTime(peak, now + part.attack);
                     noteGain.gain.exponentialRampToValueAtTime(0.0001, now + part.decay);
 
                     osc.connect(noteGain);
-                    noteGain.connect(masterGain);
+                    noteGain.connect(warmFilter);
 
                     osc.start(now);
-                    osc.stop(now + part.decay + 0.03);
+                    osc.stop(now + part.decay + 0.05);
                 });
+
+                // Toque macio de martelo com feltro na tecla
+                const hammerSrc = ctx.createBufferSource();
+                const hammerBp = ctx.createBiquadFilter();
+                const hammerGain = ctx.createGain();
+                hammerSrc.buffer = getSoftHammerBuffer(ctx);
+                hammerBp.type = "bandpass";
+                hammerBp.frequency.setValueAtTime(Math.min(freq * 2.2, 2400), now);
+                hammerBp.Q.value = 0.9;
+                hammerGain.gain.setValueAtTime(0.018 * swellFactor, now);
+                hammerGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.032);
+                hammerSrc.connect(hammerBp);
+                hammerBp.connect(hammerGain);
+                hammerGain.connect(masterGain);
+                hammerSrc.start(now);
             }
 
             function flushQueuedNotes() {
@@ -1792,8 +1839,8 @@
                 });
                 activeIndex = index;
                 if (shouldPlaySound) {
-                    advanceScaleOnRepeat();
-                    playPianoNote(stepIndex + index);
+                    const ascendingIdx = advanceAscendingStep();
+                    playPianoNote(ascendingIdx);
                 }
             }
 
