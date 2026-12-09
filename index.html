@@ -1334,6 +1334,158 @@
                 durationMs: 1100
             });
         })();
+        /* Sons de piano ao passar/arrastar o mouse (ou tocar) nos arabescos e nas pastas — cada um com seu timbre e sua escala */
+        (function () {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return;
+
+            let ctx = null;
+            let out = null;
+            let lastPlay = 0;
+            let lastIdx = -1;
+            let lastEl = null;
+
+            const hz = function (base, steps) { return steps.map(function (s) { return base * Math.pow(2, s / 12); }); };
+            const PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19];
+            const MINOR = [0, 3, 5, 7, 10, 12, 15, 17, 19];
+            const LYDIAN = [0, 2, 4, 6, 7, 9, 11, 12, 14];
+            const WHOLE = [0, 2, 4, 6, 8, 10, 12, 14, 16];
+            const HIRAJOSHI = [0, 2, 3, 7, 8, 12, 14, 15, 19];
+
+            /* Timbres de piano: n = nº de harmônicos, B = inarmonicidade, roll = queda dos harmônicos,
+               decay = duração (s), bright = brilho (filtro), hammer = ruído da martelada, chorus = cordas desafinadas (cents) */
+            const PROFILES = {
+                arabesqueTop: { notes: hz(523.25, PENTA),     n: 6, B: 0.0004, roll: 1.3, decay: 2.6, bright: 9, hammer: .10, chorus: 3,  gain: .20, attack: .004 },  /* piano de cauda, agudo e brilhante */
+                arabesqueLow: { notes: hz(130.81, MINOR),     n: 6, B: 0.0008, roll: 1.1, decay: 3.4, bright: 5, hammer: .08, chorus: 4,  gain: .26, attack: .005 },  /* piano de cauda, grave e profundo */
+                website:      { notes: hz(293.66, LYDIAN),    n: 5, B: 0.0020, roll: 0.7, decay: 1.1, bright: 12, hammer: .22, chorus: 14, gain: .17, attack: .003 }, /* piano de bar, desafinado e metálico */
+                designer:     { notes: hz(1046.5, WHOLE),     n: 4, B: 0.0100, roll: 1.0, decay: 1.4, bright: 14, hammer: .04, chorus: 0,  gain: .12, attack: .002 }, /* celesta / piano de vidro */
+                foto:         { notes: hz(246.94, PENTA),     n: 4, B: 0.0003, roll: 2.2, decay: 2.2, bright: 2.5, hammer: .03, chorus: 2, gain: .24, attack: .018 },/* piano com feltro, macio e abafado */
+                video:        { notes: hz(98, MINOR),         n: 6, B: 0.0010, roll: 1.0, decay: 4.2, bright: 4, hammer: .06, chorus: 5,  gain: .28, attack: .006 },  /* piano cinematográfico, muito grave */
+                audio:        { notes: hz(392, HIRAJOSHI),    n: 3, B: 0.0000, roll: 1.6, decay: 1.6, bright: 8, hammer: .02, chorus: 6,  gain: .18, attack: .003, tine: 7 } /* piano elétrico estilo Rhodes */
+            };
+
+            const targets = [];
+            function add(el, key) { if (el && PROFILES[key]) targets.push({ el: el, p: PROFILES[key] }); }
+            add(document.querySelector(".bottom-arabesques"), "arabesqueTop");
+            add(document.querySelector(".lower-arabesques"), "arabesqueLow");
+
+            const nameToKey = { website: "website", designer: "designer", foto: "foto", "vídeo": "video", "áudio": "audio" };
+            const fallbackKeys = ["website", "designer", "foto", "video", "audio"];
+            document.querySelectorAll(".folder-summary").forEach(function (el, i) {
+                const name = (el.textContent || "").trim().toLowerCase();
+                add(el, nameToKey[name] || fallbackKeys[i % fallbackKeys.length]);
+            });
+            if (!targets.length) return;
+
+            function getCtx() {
+                if (!ctx) {
+                    ctx = new AC({ latencyHint: "interactive" });
+                    out = ctx.createGain();
+                    out.gain.value = 0.5;
+                    out.connect(ctx.destination);
+                }
+                if (ctx.state === "suspended") ctx.resume().catch(function () {});
+                return ctx;
+            }
+
+            let noiseBuf = null;
+            function getNoise(c) {
+                if (!noiseBuf) {
+                    noiseBuf = c.createBuffer(1, Math.floor(c.sampleRate * 0.05), c.sampleRate);
+                    const d = noiseBuf.getChannelData(0);
+                    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+                }
+                return noiseBuf;
+            }
+
+            function play(P, freq) {
+                const c = getCtx();
+                const t = c.currentTime;
+
+                const lp = c.createBiquadFilter();
+                lp.type = "lowpass";
+                lp.frequency.setValueAtTime(Math.min(freq * P.bright, 12000), t);
+                lp.frequency.exponentialRampToValueAtTime(Math.max(freq * 1.5, 400), t + P.decay);
+                lp.Q.value = 0.4;
+                lp.connect(out);
+
+                const detunes = P.chorus ? [-P.chorus, P.chorus] : [0];
+                for (let n = 1; n <= P.n; n++) {
+                    const f = freq * n * Math.sqrt(1 + P.B * n * n);
+                    if (f > 14000) break;
+                    const amp = P.gain / Math.pow(n, P.roll) / detunes.length;
+                    const dur = Math.max(0.25, P.decay / (1 + 0.55 * (n - 1)));
+                    detunes.forEach(function (cents) {
+                        const osc = c.createOscillator();
+                        const g = c.createGain();
+                        osc.type = "sine";
+                        osc.frequency.setValueAtTime(f, t);
+                        osc.detune.setValueAtTime(cents, t);
+                        g.gain.setValueAtTime(0.0001, t);
+                        g.gain.exponentialRampToValueAtTime(amp, t + P.attack);
+                        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+                        osc.connect(g);
+                        g.connect(lp);
+                        osc.start(t);
+                        osc.stop(t + dur + 0.05);
+                    });
+                }
+
+                if (P.tine) { /* dente metálico curto do piano elétrico */
+                    const osc = c.createOscillator();
+                    const g = c.createGain();
+                    osc.type = "sine";
+                    osc.frequency.setValueAtTime(freq * P.tine, t);
+                    g.gain.setValueAtTime(0.0001, t);
+                    g.gain.exponentialRampToValueAtTime(P.gain * 0.35, t + 0.002);
+                    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+                    osc.connect(g);
+                    g.connect(lp);
+                    osc.start(t);
+                    osc.stop(t + 0.4);
+                }
+
+                if (P.hammer > 0) { /* martelada */
+                    const src = c.createBufferSource();
+                    const bp = c.createBiquadFilter();
+                    const g = c.createGain();
+                    src.buffer = getNoise(c);
+                    bp.type = "bandpass";
+                    bp.frequency.value = Math.min(freq * 3, 6000);
+                    bp.Q.value = 0.8;
+                    g.gain.setValueAtTime(P.hammer, t);
+                    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
+                    src.connect(bp);
+                    bp.connect(g);
+                    g.connect(out);
+                    src.start(t);
+                }
+            }
+
+            function onTouch(target, e) {
+                if (window.portfolioMusic && window.portfolioMusic.isEnabled && !window.portfolioMusic.isEnabled()) return;
+                const now = performance.now();
+                if (now - lastPlay < 110) return;
+                const rect = target.el.getBoundingClientRect();
+                if (!rect.width) return;
+                const notes = target.p.notes;
+                const nx = Math.max(0, Math.min(0.999, (e.clientX - rect.left) / rect.width));
+                const idx = Math.floor(nx * notes.length);
+                if (idx === lastIdx && lastEl === target.el && e.type === "pointermove") return;
+                lastIdx = idx;
+                lastEl = target.el;
+                lastPlay = now;
+                play(target.p, notes[idx]);
+            }
+
+            targets.forEach(function (target) {
+                const el = target.el;
+                el.addEventListener("pointerenter", function (e) { onTouch(target, e); }, { passive: true });
+                el.addEventListener("pointermove", function (e) { onTouch(target, e); }, { passive: true });
+                el.addEventListener("pointerdown", function (e) { lastIdx = -1; onTouch(target, e); }, { passive: true });
+                el.addEventListener("pointerleave", function () { lastIdx = -1; }, { passive: true });
+            });
+        })();
         (function () {
             function preventScrollKeys(e) {
                 const blockedKeys = [
